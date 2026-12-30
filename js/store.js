@@ -1,7 +1,8 @@
-// Keeps the home's data on this device. Nothing is sent anywhere.
+// Holds the home's data: from the home collector, a shared family home, files on this device, or the sample home.
 import { DEFAULTS, batteryLevels, calibrate, groupDays, heldBack, emptyNights, backtest } from './engine/model.js';
 import { readReport, hoursFromPower, mergeHours } from './engine/ingest.js';
 import { unpack, fromOpenMeteo } from './engine/sun.js';
+import { link, join, leave, readHome, readNow, WHY } from './family.js';
 
 const DB = 'solar-home', KEY = 'home';
 const idb = (mode, fn) => new Promise((ok, no) => {
@@ -75,16 +76,42 @@ async function fromCollector() {
   try { const r = await fetch('api/home', { signal: AbortSignal.timeout(4000) }); if (!r.ok) return false; const j = await r.json(); state.collector = true; state.collectorInfo = j.info;
     if (!j.hours?.length) return false; Object.assign(state, { source: 'collector', hours: j.hours, tech: j.tech ?? null }); state.settings = { ...DEFAULTS, ...j.settings }; return true; } catch { return false; }
 }
+// A shared home opens from the copy on this phone first, then looks for newer readings.
+const why = e => WHY[e.message] ? e.message : 'offline', CHECK = 150e3; let familyRaw = null, checking = false;
+function useFamily(home, at) { familyRaw = JSON.stringify(home); Object.assign(state, { source: 'family', hours: home.hours, tech: home.tech ?? null, familyAt: at, settings: { ...DEFAULTS, ...home.settings, ...JSON.parse(localStorage.getItem('settings-family') ?? '{}') } }); }
+const keepFamily = (f, home, at) => idb('readwrite', o => o.put({ id: f.id, home, at }, 'family')).catch(() => {});
+async function fromFamily() {
+  const opened = location.hash.startsWith('#/join/'), before = link(), joined = opened ? join(location.hash) : null, f = joined ?? before;
+  if (opened && !joined) state.joinError = 'locked';
+  if (!f) return false;
+  const old = await idb('readonly', o => o.get('family')).catch(() => null);
+  if (old?.id === f.id && old.home?.hours?.length) { useFamily(old.home, old.at); return true; }
+  try { const home = await readHome(f), at = Date.now(); if (!home.hours.length) throw new Error('off'); useFamily(home, at); await keepFamily(f, home, at); return true; }
+  catch (e) { state.familyError = why(e); if (joined) { state.joinError = state.familyError; if (state.joinError !== 'offline') { before ? localStorage.setItem('family', JSON.stringify(before)) : leave(); } } return false; }
+}
+async function checkFamily(force) {
+  const f = link(); if (checking || !f || document.hidden) return; checking = true;
+  try {
+    state.live = await readNow(f).catch(() => null); emit('live');
+    if (force || state.familyError || Date.now() - state.familyAt > 30 * 60e3) {
+      const home = await readHome(f), at = Date.now(), had = state.familyError; state.familyError = null; state.familyAt = at;
+      if (JSON.stringify(home) !== familyRaw) { useFamily(home, at); derive(); emit('data'); } else if (had) emit('data'); await keepFamily(f, home, at);
+    }
+  } catch (e) { const w = why(e); if (state.familyError !== w) { state.familyError = w; emit('data'); } }
+  checking = false;
+}
+function watchFamily() { let last = Date.now(); const go = force => { last = Date.now(); checkFamily(force); }; go(true); setInterval(() => go(false), CHECK); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 60e3) go(false); }); }
+
 export async function start() {
   await loadWeather();
-  if (!await fromCollector()) {
+  if (!await fromCollector() && !await fromFamily()) {
     const saved = await idb('readonly', o => o.get(KEY)).catch(() => null);
     if (saved?.hours?.length) Object.assign(state, { source: 'device', hours: saved.hours, settings: { ...DEFAULTS, ...saved.settings } });
     else { const j = await (await fetch('data/sample-home.json')).json(); Object.assign(state, { source: 'sample', hours: j.hours.map(([t, pv, load, buy, sell, soc]) => ({ t, pv, load, buy, sell, soc })), settings: { ...DEFAULTS, ...j.settings }, tech: j.tech ?? null }); }
   }
-  if (state.source !== 'device') Object.assign(state.settings, JSON.parse(localStorage.getItem('settings-' + state.source) ?? '{}'));
+  if (state.source !== 'device' && state.source !== 'family') Object.assign(state.settings, JSON.parse(localStorage.getItem('settings-' + state.source) ?? '{}'));
   derive(); state.ready = true; emit('data');
-  if (state.collector) poll();
+  if (state.collector) poll(); if (state.source === 'family') watchFamily();
   if (await extendWeather().catch(() => false)) { derive(); emit('data'); }
 }
 async function poll() {

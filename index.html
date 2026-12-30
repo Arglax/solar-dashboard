@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://raw.githubusercontent.com https://api.open-meteo.com https://archive-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://gist.githubusercontent.com https://raw.githubusercontent.com https://api.open-meteo.com https://archive-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="description" content="Plain-language dashboard and battery planner for homes with solar panels and a battery.">
 <meta name="theme-color" content="#f3f4f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solar home">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Solar home</title>
 <script src="js/theme-early.js"></script>
 <link rel="stylesheet" href="css/app.css">
@@ -16,8 +21,9 @@
 <nav id="nav" aria-label="Main"><b>Solar home</b></nav>
 <main><div class="tools noprint"><button class="icon" id="theme"></button><button class="icon" id="open">Settings</button></div><div id="view" tabindex="-1"><p class="m">Loading your readings.</p></div></main>
 <dialog id="settings" aria-labelledby="st"><div class="bar-row"><h2 id="st">Settings</h2><button class="icon" id="close" aria-label="Close settings">✕</button></div>
+<h3>Family phones</h3><div id="family"></div>
 <h3>Live connection</h3><div id="conn"></div>
-<h3>Add readings from iSolarCloud</h3><p class="m">On your plant's overview, choose Day, then Curve, then the download icon, and pick CSV. Readings stay in this browser.</p><input type="file" id="file" accept=".csv" multiple aria-label="Choose iSolarCloud CSV files"><p id="imp" role="status"></p>
+<div id="own"><h3>Add readings from iSolarCloud</h3><p class="m">On your plant's overview, choose Day, then Curve, then the download icon, and pick CSV. Readings stay in this browser.</p><input type="file" id="file" accept=".csv" multiple aria-label="Choose iSolarCloud CSV files"><p id="imp" role="status"></p></div>
 <form id="form"><h3>Your system</h3><div id="fields"></div><h3>Match your own bill</h3><p class="m">Rates start from Meralco's December 2026 table. Copy one line from your latest bill to correct them.</p><label class="q"><span>kWh on the bill</span><input type="number" id="bk" min="1" step="1" style="width:100%;margin-top:6px"></label><label class="q"><span>Amount in pesos</span><input type="number" id="bp" min="1" step="0.01" style="width:100%;margin-top:6px"></label><div class="bar-row" style="margin-top:16px"><button class="btn p" type="submit">Save settings</button><button class="btn" type="button" id="wipe">Remove saved readings</button></div></form></dialog>
 <noscript>This dashboard needs JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>

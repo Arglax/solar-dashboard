@@ -5,14 +5,15 @@ import { readFile, writeFile, appendFile, mkdir, readdir, stat, rename } from 'n
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Inverter, identify, sample } from './modbus.mjs';
 import { readReport, hoursFromPower, mergeHours } from '../js/engine/ingest.js';
+import { createShare } from './share.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
-const PUBLIC = /^\/(index\.html|css\/[\w.-]+|js\/[\w./-]+|data\/[\w.-]+)$/;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png' };
+const PUBLIC = /^\/(index\.html|css\/[\w.-]+|icons\/[\w.-]+|js\/[\w./-]+|data\/[\w.-]+)$/;
 const readJson = async (f, d) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return d; throw e; } };
 const save = async (f, v) => { await writeFile(f + '.tmp', JSON.stringify(v)); await rename(f + '.tmp', f); };   // a crash never leaves half a file
 
-export async function createCollector({ dir, exports: exportDirs = [], host, invPort = 502, everyMs = 10000, log = console.log }) {
+export async function createCollector({ dir, exports: exportDirs = [], host, invPort = 502, everyMs = 10000, site, api, log = console.log }) {
   await mkdir(dir, { recursive: true });
   const F = n => path.join(dir, n), cfg = await readJson(F('config.json'), {}); if (host) cfg.host = host;
   let inv = null, live = null, error = null, bucket = [], bucketKey = null, busy = Promise.resolve();
@@ -51,20 +52,22 @@ export async function createCollector({ dir, exports: exportDirs = [], host, inv
     for (const h of open) { const t = new Inverter(h, invPort, 1, 4000); try { const id = await identify(t); if (id.model) { Object.assign(cfg, { host: h, model: id.model }); await save(F('config.json'), cfg); inv?.close(); inv = null; return { found: { host: h, model: id.model } }; } } catch { /* another device */ } finally { t.close(); } }
     return { error: 'No Sungrow inverter answered on this network. Check that you are on your home Wi-Fi.' };
   }
+  const share = createShare({ cfg, saveCfg: () => save(F('config.json'), cfg), home, live: () => live, site, api });
   const server = http.createServer(async (q, r) => {
     const send = (c, b, type = 'application/json; charset=utf-8') => { r.writeHead(c, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }); r.end(b); }, json = (c, v) => send(c, JSON.stringify(v));
     try {
       const port = server.address().port, hostOk = [`localhost:${port}`, `127.0.0.1:${port}`].includes(q.headers.host); if (!hostOk) return json(403, { error: 'Open this page on the computer that runs it.' });
       const p = new URL(q.url, 'http://x').pathname;
-      if (p === '/api/find') { if (q.method !== 'POST' || q.headers['content-type'] !== 'application/json' || q.headers.origin !== `http://${q.headers.host}`) return json(405, { error: 'Not allowed.' }); q.resume(); return json(200, await find()); }
+      const act = { '/api/find': find, '/api/share/on': share.on, '/api/share/off': share.off }[p];
+      if (act) { if (q.method !== 'POST' || q.headers['content-type'] !== 'application/json' || q.headers.origin !== `http://${q.headers.host}`) return json(405, { error: 'Not allowed.' }); q.resume(); return json(200, await act()); }
       if (q.method !== 'GET' && q.method !== 'HEAD') return json(405, { error: 'Not allowed.' });
-      if (p === '/api/home') return json(200, await home()); if (p === '/api/live') return live ? json(200, live) : json(200, { ok: false, error: error ?? 'not connected' });
+      if (p === '/api/home') return json(200, await home()); if (p === '/api/share') return json(200, share.status()); if (p === '/api/live') return live ? json(200, live) : json(200, { ok: false, error: error ?? 'not connected' });
       const f = p === '/' ? '/index.html' : p; if (!PUBLIC.test(f) || f.includes('..')) return json(404, { error: 'Not found.' });
       send(200, await readFile(path.join(ROOT, f)), MIME[path.extname(f)] ?? 'application/octet-stream');
     } catch (e) { if (e.code === 'ENOENT') json(404, { error: 'Not found.' }); else { log('Request failed:', e.message); json(500, { error: 'The collector had a problem. See its window for details.' }); } }
   });
   let stopped = false; const timers = []; const every = (ms, f) => { const go = async () => { if (stopped) return; try { await f(); } catch (e) { log(e.message); } if (!stopped) timers.push(setTimeout(go, ms)); }; go(); };
-  return { server, find, poll, flush, home, importExports, cfg, start: port => new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', () => { every(everyMs, poll); every(60000, importExports); ok(server.address().port); }); }), stop: async () => { stopped = true; timers.forEach(clearTimeout); inv?.close(); await new Promise(r => server.close(r)); } };
+  return { server, share, find, poll, flush, home, importExports, cfg, start: port => new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', () => { every(everyMs, poll); every(60000, importExports); every(60000, () => share.push()); ok(server.address().port); }); }), stop: async () => { stopped = true; timers.forEach(clearTimeout); inv?.close(); await new Promise(r => server.close(r)); } };
 }
 // Only ordinary home address ranges, only this computer's own /24, never virtual adapters.
 export function homeHosts(ifs = os.networkInterfaces()) {
@@ -72,6 +75,6 @@ export function homeHosts(ifs = os.networkInterfaces()) {
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-  const c = await createCollector({ dir: arg('data', path.join(os.homedir(), 'SolarHome')), exports: [arg('exports', path.join(os.homedir(), 'Downloads'))], host: arg('host') });
+  const c = await createCollector({ dir: arg('data', path.join(os.homedir(), 'SolarHome')), exports: [arg('exports', path.join(os.homedir(), 'Downloads'))], host: arg('host'), site: arg('site') });
   try { const p = await c.start(+arg('port', 8850)); console.log(`Dashboard: http://localhost:${p}`); } catch (e) { console.error(e.code === 'EADDRINUSE' ? 'That port is in use. The collector may already be running.' : e.message); process.exit(1); }
 }

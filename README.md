@@ -19,7 +19,7 @@ Works on phones and wide screens, in light and dark mode.
 1. In iSolarCloud, open your plant, choose **Day**, then **Curve**, then the download icon, and pick CSV.
 2. Drop the files on the page, or choose them in **Settings**.
 
-Readings stay in your browser. The page only contacts Open-Meteo (weather for Metro Manila) and GitHub (news).
+Readings stay in your browser unless you turn on family sharing. The page only contacts Open-Meteo (weather for Metro Manila) and GitHub (news, and a shared home if you opened a family link).
 
 ## Live readings at home
 
@@ -32,6 +32,15 @@ node collector/server.mjs --data D:/SolarHome --exports C:/Users/you/Downloads
 Open http://localhost:8850, then **Settings**, then **Find my inverter**. The collector also picks up new iSolarCloud exports from the exports folder.
 
 It only sends the Modbus read command, so it cannot change a setting. It answers only to the computer it runs on. It has been tested against a simulated inverter, not yet a real one.
+
+## On phones, for the whole family
+
+On the computer that runs the collector, open **Settings** and press **Share with family**. Scan the code or send the link.
+
+- **iPhone:** open the link in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android:** open the link in Chrome and install it, or use the Android app (`tools/build-android.mjs` builds it).
+
+Readings are locked on your computer with a key that exists only in the family link, then kept as an unlisted gist in your GitHub account. This needs the [GitHub command line tool](https://cli.github.com), signed in. **Stop sharing** deletes the gist. Phones keep the last readings and open without internet.
 
 ## How the sizing works
 

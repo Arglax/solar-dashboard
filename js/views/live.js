@@ -4,7 +4,7 @@ import { ART } from '../scene.js';
 import { stacked, legend, esc } from '../charts.js';
 import { day, findings, flows, supply } from '../engine/insights.js';
 import { batNet, hourOf } from '../engine/model.js';
-import { kwh, kw, peso, pct, clock, longDate, shortDate, range } from '../format.js';
+import { kwh, kw, peso, pct, clock, longDate, shortDate, range, time12 } from '../format.js';
 
 const PARTS = [{ k: 'sun', n: 'Straight from sun', c: '--sun' }, { k: 'bat', n: 'Battery', c: '--bat' }, { k: 'grid', n: 'Grid', c: '--grid' }];
 const hidden = new Set(); let timer = null, node = 'home', hour = null, liveMode = false;
@@ -51,7 +51,7 @@ export function render(root, arg) {
     svg.querySelectorAll('.node').forEach(g => { const k = g.dataset.n; g.onclick = () => { node = k; paint(); }; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); node = k; paint(); } };
       const dim = on => svg.querySelectorAll('[data-w],[data-r]').forEach(w => w.classList.toggle('faded', on && !USES[k].includes(w.dataset.w ?? w.dataset.r))); g.onpointerenter = () => dim(true); g.onpointerleave = () => dim(false); }); };
   const reading = () => {
-    if (liveMode) { const v = state.live; return { h: { pv: v.pv / 1000, load: v.load / 1000, buy: Math.max(0, v.grid) / 1000, sell: Math.max(0, -v.grid) / 1000 }, soc: v.soc / 100, est: false, when: 'Now', hr: new Date().getHours() }; }
+    if (liveMode) { const v = state.live; return { h: { pv: v.pv / 1000, load: v.load / 1000, buy: Math.max(0, v.grid) / 1000, sell: Math.max(0, -v.grid) / 1000 }, soc: v.soc / 100, est: false, when: v.shared ? time12(v.at) : 'Now', hr: new Date().getHours() }; }
     const j = Math.max(0, x.hs.findIndex(h => hourOf(h.t) === hour)); return { h: x.hs[j], soc: x.lv[j].soc, est: x.lv[j].est, when: clock(hourOf(x.hs[j].t)), hr: hourOf(x.hs[j].t) }; };
   function paint() {
     const v = reading(), f = flows(v.h), n = batNet(v.h);
@@ -66,7 +66,7 @@ export function render(root, arg) {
       battery: ['Battery', v.soc == null ? '--' : pct(v.soc) + bad, [[n > 0.03 ? 'Charging at' : 'Supplying', kw(Math.abs(n))], [`Put in ${on}`, kwh(x.charge)], [`Taken out ${on}`, kwh(x.discharge)]], v.soc == null ? 'The level is known after the first night it empties.' : v.soc <= state.settings.minSoc + 0.01 ? `It stops at ${pct(state.settings.minSoc)} to protect itself. The grid covers the rest.` : n > 0.03 ? 'Storing extra sun for tonight.' : `About ${kwh((v.soc - state.settings.minSoc) * state.settings.kwh)} left to use.`],
       grid: ['Grid', kw(v.h.buy || v.h.sell), [[`Bought ${on}`, kwh(x.buy)], ['Cost', peso(x.paid)], ['Sent out, unpaid', kwh(x.sell)]], v.h.buy > 0.2 ? 'You are buying from the grid now.' : v.h.buy > 0.02 ? 'A small trickle. The inverter keeps a little grid power flowing even when the battery has charge.' : 'You are not buying anything.'] }[node];
     const el = $('#detail'); el.style.setProperty('--nc', `var(${COL[node]})`);
-    el.innerHTML = `<small>${esc(liveMode ? 'Live now' : `${v.when} to ${clock(v.hr + 1)}`)}</small><h2><span class="dot"></span>${D[0]}</h2><div class="stat"><strong>${D[1]}</strong></div><p style="margin:8px 0 12px">${esc(D[3])}</p>${D[2].map(([a, b]) => `<div class="f"><span>${a}</span><b>${b}</b></div>`).join('')}`;
+    el.innerHTML = `<small>${esc(liveMode ? (state.live.shared ? `Sent from home at ${time12(state.live.at)}` : 'Live now') : `${v.when} to ${clock(v.hr + 1)}`)}</small><h2><span class="dot"></span>${D[0]}</h2><div class="stat"><strong>${D[1]}</strong></div><p style="margin:8px 0 12px">${esc(D[3])}</p>${D[2].map(([a, b]) => `<div class="f"><span>${a}</span><b>${b}</b></div>`).join('')}`;
     $('#hr').value = v.hr; $('#hl').textContent = v.when; bars.querySelectorAll('.hit').forEach(e => e.classList.toggle('sel', !liveMode && +e.dataset.i === x.hs.findIndex(h => hourOf(h.t) === hour)));
     const hi = { solar: 'sun', battery: 'bat', grid: 'grid' }[node]; bars.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('dim', !!hi && e.dataset.s !== hi));
   }

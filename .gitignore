@@ -3,3 +3,7 @@ node_modules/
 *report_*.xlsx
 home.json
 readings-*.jsonl
+dist/
+*.jks
+*.pass
+*.apk

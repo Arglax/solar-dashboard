@@ -35,13 +35,14 @@ function tech(t, ms) {
 }
 function csv() {
   const head = 'time,pv_kwh,load_kwh,import_kwh,export_kwh,soc_pct,soc_estimated', rows = state.hours.map((h, i) => { const l = state.levels[i]; return [h.t, h.pv, h.load, h.buy, h.sell, l.soc == null ? '' : (l.soc * 100).toFixed(0), l.est ? 1 : 0].join(','); });
+  if (window.SolarApp) return SolarApp.save('solar-home-hourly.csv', head + '\n' + rows.join('\n'));
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([head + '\n' + rows.join('\n')], { type: 'text/csv' })), download: 'solar-home-hourly.csv' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 export function render(root, arg) {
   if (arg === 'technician' || arg === 'owner') who = arg; const t = totals(state), ms = months(state);
   root.innerHTML = `<div class="head"><h1>${who === 'owner' ? 'Owner summary' : 'Technician and engineer summary'}</h1><p>${shortDate(t.first)} to ${shortDate(t.last)}. ${who === 'owner' ? 'Everything important, in plain words.' : 'Measured data, limits and method.'}</p></div>
   <div class="c w12 bar-row noprint" style="padding:12px"><div class="seg" role="group" aria-label="Who is this for"><button data-w="owner" aria-pressed="${who === 'owner'}">Owner</button><button data-w="technician" aria-pressed="${who !== 'owner'}">Technician</button></div><div class="bar-row"><button class="btn" id="csv">Save data (CSV)</button><button class="btn p" id="print">Print or save PDF</button></div></div>${who === 'owner' ? owner(t, ms) : tech(t, ms)}`;
-  root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { location.hash = `#/reports/${b.dataset.w}`; }); root.querySelector('#print').onclick = () => print(); root.querySelector('#csv').onclick = csv;
+  root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { location.hash = `#/reports/${b.dataset.w}`; }); root.querySelector('#print').onclick = () => window.SolarApp ? SolarApp.print() : print(); root.querySelector('#csv').onclick = csv;
   const draw = () => { const D = state.tech?.daily; if (who === 'owner' || !D) return; const lab = i => shortDate(D[i][0]), ev = Math.ceil(D.length / (innerWidth < 700 ? 4 : 9));
     lines(root.querySelector('#ratio'), { n: D.length, label: lab, every: ev, min: 0.8, max: 1.2, height: 200, series: [{ k: 'r', c: '--sun', v: D.map(d => d[7]) }], tip: i => `<b>${lab(i)}</b>Ratio ${D[i][7] ?? 'no reading'}` });
     lines(root.querySelector('#volt'), { n: D.length, label: lab, every: ev, min: 200, max: 260, height: 220, band: V_OK, series: [{ k: 'a', c: '--grid', v: D.map(d => d[4]) }, { k: 'b', c: '--act', v: D.map(d => d[5]) }], tip: i => `<b>${lab(i)}</b>Lowest ${D[i][4]} V<br>Highest ${D[i][5]} V` }); };

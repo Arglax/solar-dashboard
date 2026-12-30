@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Solar home</string>
+  <string name="site" translatable="false">https://arglax.github.io/solar-dashboard/</string>
+  <string name="offline">Solar home needs the internet the first time it opens. Check your connection, then try again.</string>
+  <string name="again">Try again</string>
+  <string name="saved">Saved</string>
+  <string name="not_saved">The file could not be saved.</string>
+  <string name="no_browser">No browser is installed to open this link.</string>
+  <string name="bad_link">That family link is not complete.</string>
+</resources>

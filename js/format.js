@@ -8,3 +8,4 @@ const D = d => new Date(d + 'T12:00:00');
 export const longDate = d => D(d).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
 export const shortDate = d => D(d).toLocaleDateString('en', { month: 'short', day: 'numeric' });
 export const monthName = m => D(m + '-15').toLocaleDateString('en', { month: 'long', year: 'numeric' });
+export const time12 = t => { const h = +t.slice(11, 13); return `${h % 12 || 12}:${t.slice(14, 16)} ${h < 12 ? 'AM' : 'PM'}`; };
