@@ -1,0 +1,10 @@
+export const kwh = (v, d = 1) => `${v.toLocaleString('en', { minimumFractionDigits: v < 100 ? d : 0, maximumFractionDigits: v < 100 ? d : 0 })} kWh`;
+export const kw = v => v < 0.995 ? `${Math.round(v * 1000 / 10) * 10} W` : `${v.toFixed(1)} kW`;
+export const peso = v => '₱' + Math.round(v).toLocaleString('en');
+export const pct = v => `${Math.round(v * 100)}%`;
+export const clock = h => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+export const range = (a, b, f, step = 1) => { const [x, y] = [a, b].sort((p, q) => p - q).map(v => Math.round(v / step) * step); return x === y ? f(x) : `${f(x)} to ${f(y)}`; };
+const D = d => new Date(d + 'T12:00:00');
+export const longDate = d => D(d).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
+export const shortDate = d => D(d).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+export const monthName = m => D(m + '-15').toLocaleDateString('en', { month: 'long', year: 'numeric' });

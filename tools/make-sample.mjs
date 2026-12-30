@@ -1,0 +1,8 @@
+// Builds data/sample-home.json: an invented 5 kWp, 10 kWh home run on real weather. No real household is used.
+import { readFileSync, writeFileSync } from 'node:fs'; import { unpack } from '../js/engine/sun.js'; import { simulate } from '../js/engine/simulate.js'; import { DEFAULTS, batterySpec } from '../js/engine/model.js';
+const w = unpack(JSON.parse(readFileSync('data/weather-metro-manila.json'))), a = w.times.indexOf('2026-08-01 00:00'), T = w.times.slice(a), s = { ...DEFAULTS, kwp: 5, kwh: 10, inverterKw: 5, pvLimitKw: 8, pvMaxKwp: 10, batteryKw: 5, inverter: 'Sample 5 kW hybrid' };
+let r = 42; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647, base = [.45, .4, .38, .36, .36, .4, .55, .6, .5, .45, .5, .6, .75, .65, .55, .5, .55, .7, 1.1, 1.4, 1.35, 1.1, .8, .6]; let f = 1;
+const load = T.map((t, i) => { if (i % 24 === 0) f = 0.75 + rnd() * 0.5; return +(base[+t.slice(11, 13)] * f * (0.8 + rnd() * 0.4)).toFixed(2); }), pot = T.map((t, i) => w.p[a + i] * 5 * 0.72);
+const o = simulate({ pv: pot, load, leak: 0.07, bat: batterySpec(s), soc0: 0.5, trace: true }); let e = 0.5;
+const hours = T.map((t, i) => { const soc = o.socSeries[i], buy = o.buySeries[i], d = (soc - e) * 10, k = Math.sqrt(s.roundTrip), net = d > 0 ? d / k : d * k; e = soc; return [t, Math.max(0, load[i] + net - buy), load[i], buy, 0, soc * 100].map((v, j) => j ? +v.toFixed(j === 5 ? 0 : 2) : v); });
+writeFileSync('data/sample-home.json', JSON.stringify({ note: 'Invented home, real weather.', settings: Object.fromEntries(['kwp', 'kwh', 'inverterKw', 'pvLimitKw', 'pvMaxKwp', 'batteryKw', 'inverter'].map(k => [k, s[k]])), hours })); console.log(hours.length, 'hours');

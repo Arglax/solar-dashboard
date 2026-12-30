@@ -1,0 +1,24 @@
+# Twice a day: collect relevant headlines and keep them, as one commit, on the "news" branch.
+name: news
+on:
+  schedule: [{ cron: '17 0,12 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: news }
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test tests/news.test.js
+      - run: mkdir out && node tools/fetch-news.mjs out/news.json
+      - name: Save to the news branch
+        working-directory: out
+        run: |
+          git init -q -b news
+          git add news.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Update news"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" news
