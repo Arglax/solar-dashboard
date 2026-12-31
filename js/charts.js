@@ -1,10 +1,11 @@
 // Small SVG charts: stacked bars and lines, with tooltips, click, keyboard and series highlighting.
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let tip;
-export function showTip(html, x, y) {
-  tip ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'tip' }); tip.setAttribute('role', 'status');
+export function showTip(html, x, y, below = y + 10) {
+  tip ??= Object.assign(document.createElement('div'), { className: 'tip' }); tip.setAttribute('role', 'status');
+  const box = document.querySelector('dialog[open]') ?? document.body; if (tip.parentNode !== box) box.append(tip);      // an open dialog covers everything outside it
   tip.innerHTML = html; tip.classList.add('on'); const r = tip.getBoundingClientRect();
-  tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 14)) + 'px'; tip.style.top = (y - r.height - 14 < 8 ? y + 18 : y - r.height - 14) + 'px';
+  tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 14)) + 'px'; tip.style.top = (y - r.height - 10 < 8 ? below + 8 : y - r.height - 10) + 'px';
 }
 export const hideTip = () => tip?.classList.remove('on');
 addEventListener('scroll', hideTip, { passive: true });

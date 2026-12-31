@@ -127,6 +127,6 @@ async function work(m) {
   return ask({ use: { scale: 1, shiftKwh: 0 }, ...m, s: state.settings });
 }
 export const size = (cells, { sell, use }) => work({ cells, sell, ...(use && { use }) });
-export const curveFor = (kwp, ks) => work({ type: 'curve', kwp, ks });
-export const typicalDayFor = (kwp, kwh) => work({ type: 'curve', day: true, kwp, kwh });
+export const curveFor = (kwp, ks, packKw) => work({ type: 'curve', kwp, ks, packKw });
+export const typicalDayFor = (kwp, kwh, packKw) => work({ type: 'curve', day: true, kwp, kwh, packKw });
 export const billWithoutSolar = () => work({ type: 'curve' });

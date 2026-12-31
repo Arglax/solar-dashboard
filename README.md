@@ -9,6 +9,8 @@ A plain-language dashboard and battery planner for homes with solar panels and a
 - **Dashboard:** animated power flow you can play hour by hour, what happened that day, and a 7-day forecast.
 - **History:** every month and day, with a checkup of panels, battery and wasted sun.
 - **Planner:** slide a battery or panel size and see at once if it is still good, nearing the limit or overspending. It can pick the best build for a budget and write a priced parts list, for an upgrade or a whole new system. Everything is tested against 11 years of weather and your own daily use.
+- **Real panels and batteries:** choose a model to load its datasheet values, or type the values of any other brand. The planner checks voltage, current and reserve against your inverter.
+- **Explains itself:** a "?" sits beside every figure. Press the "?" at the top, then tap any button or slider to see what it does.
 - **News:** only stories about prices, rules, safety and home solar.
 - **Reports:** one page for the owner, one for technicians and engineers. Both print to PDF.
 

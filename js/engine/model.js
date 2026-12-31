@@ -3,7 +3,7 @@ import { simulate } from './simulate.js';
 import { monthlyBill, billsWithCredit, MERALCO_2026_12 } from './tariff.js';
 
 export const DEFAULTS = { kwp: 5, kwh: 10, minSoc: 0.2, roundTrip: 0.92, leak: 0.08, inverterKw: 5, pvLimitKw: 8, pvMaxKwp: 10,
-  batteryKw: 5, credit: 5.5, rateScale: 1, tariffId: MERALCO_2026_12.id };
+  batteryKw: 5, inputVolts: 500, inputAmps: 20, credit: 5.5, rateScale: 1, tariffId: MERALCO_2026_12.id };
 export const hourOf = t => +t.slice(11, 13);
 export const dayOf = t => t.slice(0, 10);
 const eta = s => Math.sqrt(s.roundTrip);

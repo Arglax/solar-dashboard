@@ -2,8 +2,8 @@
 const CACHE = 'solar-home', WAIT = 5000;
 const FILES = ['./', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'data/news.json', 'data/sample-home.json', 'data/weather-metro-manila.json',
-  ...['app', 'buildscene', 'charts', 'family', 'forecast', 'format', 'install', 'qr', 'scene', 'settings-family', 'sky', 'store', 'theme-early'].map(f => `js/${f}.js`),
-  ...['build', 'ingest', 'insights', 'model', 'sealed', 'simulate', 'sizing-worker', 'sun', 'tariff'].map(f => `js/engine/${f}.js`),
+  ...['app', 'buildscene', 'charts', 'family', 'forecast', 'format', 'help', 'install', 'qr', 'scene', 'settings-family', 'sky', 'specs', 'store', 'theme-early'].map(f => `js/${f}.js`),
+  ...['build', 'ingest', 'insights', 'model', 'products', 'sealed', 'simulate', 'sizing-worker', 'sun', 'tariff'].map(f => `js/engine/${f}.js`),
   ...['history', 'join', 'live', 'news', 'planner', 'reports', 'simulator'].map(f => `js/views/${f}.js`)];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(clients.claim()));

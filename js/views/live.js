@@ -5,6 +5,7 @@ import { createSky, cloudiness } from '../sky.js';
 import { stacked, legend, esc } from '../charts.js';
 import { day, findings, flows, supply } from '../engine/insights.js';
 import { batNet, hourOf } from '../engine/model.js';
+import { tt } from '../help.js';
 import { kwh, kw, peso, pct, clock, longDate, shortDate, range, time12 } from '../format.js';
 
 const PARTS = [{ k: 'sun', n: 'Straight from sun', c: '--sun' }, { k: 'bat', n: 'Battery', c: '--bat' }, { k: 'grid', n: 'Grid', c: '--grid' }];
@@ -33,13 +34,13 @@ export function render(root, arg) {
   <div class="c live w8 stretch"><div class="stage"><svg class="flow" id="flow" role="group" aria-label="Power flow. Choose a part to see details."></svg></div>
    <div class="scrub" id="scrub"><button class="icon" id="play" aria-label="Play the day"></button><input type="range" id="hr" min="0" max="23" step="1" aria-label="Hour of the day"><output id="hl"></output></div></div>
   <div class="c w4 stretch detail" id="detail" aria-live="polite"></div>
-  <div class="c w12"><div class="bar-row"><h2>Hour by hour</h2><div class="bar-row"><button class="icon" id="prev" ${i <= 0 ? 'disabled' : ''} aria-label="Previous day">‹</button><input type="date" id="pick" class="icon" value="${d}" min="${ds[0].d}" max="${ds.at(-1).d}" aria-label="Choose a day"><button class="icon" id="next" ${i >= ds.length - 1 ? 'disabled' : ''} aria-label="Next day">›</button></div></div>
+  <div class="c w12"><div class="bar-row"><h2>${tt('Hour by hour')}</h2><div class="daynav"><button class="icon" id="prev" ${i <= 0 ? 'disabled' : ''} aria-label="Previous day">‹</button><input type="date" id="pick" class="icon" value="${d}" min="${ds[0].d}" max="${ds.at(-1).d}" aria-label="Choose a day"><button class="icon" id="next" ${i >= ds.length - 1 ? 'disabled' : ''} aria-label="Next day">›</button></div></div>
    <p class="m">Height is how much your home used, in kWh. Color is who supplied it. Choose an hour to see its power flow.</p><div class="key" id="key"></div><svg class="ch" id="bars"></svg></div>
-  <div class="c w4 half stat stretch"><small>Saved this day</small><strong>${peso(x.saved)}</strong><small>${kwh(x.own)} you did not buy</small></div>
-  <div class="c w4 half stat stretch"><small>Paid to the grid</small><strong>${peso(x.paid)}</strong><small>${kwh(x.buy)} bought</small></div>
-  <div class="c w4 stat stretch"><small>Income you could not collect yet</small><strong>${x.held ? range(x.held[0] * state.settings.credit, x.held[1] * state.settings.credit, peso) : 'Not known yet'}</strong><small>Sun held back, if sold at ₱${state.settings.credit} per kWh</small></div>
-  <div class="c w7 stretch"><h2>What happened</h2><ul class="rows">${findings(state, x).map(([t, a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join('')}</ul></div>
-  <div class="c w5 stretch" id="fc"><h2>Next 7 days</h2><p class="m">Loading the weather forecast.</p></div>`;
+  <div class="c w4 half stat stretch"><small>${tt('Saved this day')}</small><strong>${peso(x.saved)}</strong><small>${kwh(x.own)} you did not buy</small></div>
+  <div class="c w4 half stat stretch"><small>${tt('Paid to the grid')}</small><strong>${peso(x.paid)}</strong><small>${kwh(x.buy)} bought</small></div>
+  <div class="c w4 stat stretch"><small>${tt('Income you could not collect yet')}</small><strong>${x.held ? range(x.held[0] * state.settings.credit, x.held[1] * state.settings.credit, peso) : 'Not known yet'}</strong><small>Sun held back, if sold at ₱${state.settings.credit} per kWh</small></div>
+  <div class="c w7 stretch"><h2>${tt('What happened')}</h2><ul class="rows">${findings(state, x).map(([t, a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join('')}</ul></div>
+  <div class="c w5 stretch" id="fc"><h2>${tt('Next 7 days')}</h2><p class="m">Loading the weather forecast.</p></div>`;
   const $ = q => root.querySelector(q), bars = $('#bars');
   $('#ttl').textContent = `Your home ran ${pct(x.share)} on its own power`;
   $('#sub').textContent = `${longDate(d)}. You used ${kwh(x.load)} and bought ${kwh(x.buy)} from the grid.`;
@@ -68,7 +69,7 @@ export function render(root, arg) {
       battery: ['Battery', v.soc == null ? '--' : pct(v.soc) + bad, [[n > 0.03 ? 'Charging at' : 'Supplying', kw(Math.abs(n))], [`Put in ${during}`, kwh(x.charge)], [`Taken out ${during}`, kwh(x.discharge)]], v.soc == null ? 'The level is known after the first night it empties.' : v.soc <= state.settings.minSoc + 0.01 ? `It stops at ${pct(state.settings.minSoc)} to protect itself. The grid covers the rest.` : n > 0.03 ? 'Storing extra sun for tonight.' : `About ${kwh((v.soc - state.settings.minSoc) * state.settings.kwh)} left to use.`],
       grid: ['Grid', kw(v.h.buy || v.h.sell), [[`Bought ${during}`, kwh(x.buy)], ['Cost', peso(x.paid)], ['Sent out, unpaid', kwh(x.sell)]], v.h.buy > 0.2 ? 'You are buying from the grid now.' : v.h.buy > 0.02 ? 'A small trickle. The inverter keeps a little grid power flowing even when the battery has charge.' : 'You are not buying anything.'] }[node];
     const el = $('#detail'); el.style.setProperty('--nc', `var(${COL[node]})`);
-    el.innerHTML = `<small>${esc(liveMode ? (state.live.shared ? `Sent from home at ${time12(state.live.at)}` : 'Live now') : `${v.when} to ${clock(v.hr + 1)}`)}</small><h2><span class="dot"></span>${D[0]}</h2><div class="stat"><strong>${D[1]}</strong></div><p style="margin:8px 0 12px">${esc(D[3])}</p>${D[2].map(([a, b]) => `<div class="f"><span>${a}</span><b>${b}</b></div>`).join('')}`;
+    el.innerHTML = `<small>${esc(liveMode ? (state.live.shared ? `Sent from home at ${time12(state.live.at)}` : 'Live now') : `${v.when} to ${clock(v.hr + 1)}`)}</small><h2><span class="dot"></span>${tt(D[0])}</h2><div class="stat"><strong>${D[1]}</strong></div><p style="margin:8px 0 12px">${esc(D[3])}</p>${D[2].map(([a, b]) => `<div class="f"><span>${a}</span><b>${b}</b></div>`).join('')}`;
     $('#hr').value = v.hr; $('#hl').textContent = v.when; bars.querySelectorAll('.hit').forEach(e => e.classList.toggle('sel', !liveMode && +e.dataset.i === x.hs.findIndex(h => hourOf(h.t) === hour)));
     const hi = { solar: 'sun', battery: 'bat', grid: 'grid' }[node]; bars.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('dim', !!hi && e.dataset.s !== hi));
   }
@@ -76,9 +77,9 @@ export function render(root, arg) {
     tip: j => `<b>${clock(hourOf(x.hs[j].t))}: ${kwh(x.hs[j].load)}</b>Sun ${kwh(rows[j].sun)}<br>Battery ${kwh(rows[j].bat)}<br>Grid ${kwh(rows[j].grid)}` }); paint(); };
   const play = on => { stop(); $('#play').innerHTML = on ? '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 3h4v14H5zM11 3h4v14h-4z"/></svg>' : '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 3l12 7-12 7z"/></svg>'; $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play the day'); if (on) timer = setInterval(() => { if (!root.isConnected || !document.contains(svg)) return stop(); hour = (hour + 1) % 24; paint(); }, 900); };
   const FP = [{ k: 'solar', n: 'Solar you could make', c: '--sun' }]; let days7 = null;
-  const drawFc = () => { const el = $('#fc'); if (!days7) { el.innerHTML = `<h2>Next 7 days</h2><p class="m">${state.source === 'sample' ? 'Add your own readings to see a forecast.' : 'The forecast could not be loaded. It needs the internet and at least 7 full days of readings.'}</p>`; return; }
+  const drawFc = () => { const el = $('#fc'); if (!days7) { el.innerHTML = `<h2>${tt('Next 7 days')}</h2><p class="m">${state.source === 'sample' ? 'Add your own readings to see a forecast.' : 'The forecast could not be loaded. It needs the internet and at least 7 full days of readings.'}</p>`; return; }
     const best = [...days7].sort((a, b) => b.solar - a.solar)[0], sum = days7.reduce((a, d) => a + d.buy, 0), nm = d => new Date(d + 'T12:00').toLocaleDateString('en', { weekday: 'short' });
-    el.innerHTML = `<h2>Next 7 days</h2><p class="m">Solar you could make each day, in kWh. ${nm(best.d)} looks sunniest, so plan laundry and other heavy loads then. Expect to buy about ${kwh(sum, 0)} in all.</p><svg class="ch" id="fcs" style="margin-top:8px"></svg><small>Weather: Open-Meteo, Metro Manila.</small>`;
+    el.innerHTML = `<h2>${tt('Next 7 days')}</h2><p class="m">Solar you could make each day, in kWh. ${nm(best.d)} looks sunniest, so plan laundry and other heavy loads then. Expect to buy about ${kwh(sum, 0)} in all.</p><svg class="ch" id="fcs" style="margin-top:8px"></svg><small>Weather: Open-Meteo, Metro Manila.</small>`;
     stacked($('#fcs'), { rows: days7, parts: FP, height: 200, label: i => nm(days7[i].d), top: i => days7[i].solar.toFixed(0), tip: i => `<b>${longDate(days7[i].d)}</b>Solar ${kwh(days7[i].solar)}<br>Likely use ${kwh(days7[i].load)}<br>Likely bought ${kwh(days7[i].buy)}` }); };
   forecast().catch(() => null).then(f => { days7 = f; if (root.isConnected) drawFc(); });
   build(); legend($('#key'), bars, PARTS, hidden, draw); draw(); play(false);
