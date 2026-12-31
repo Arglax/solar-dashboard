@@ -1,5 +1,6 @@
 // "What if I buy this?": slide a size or let the page pick one, and see at once if the money is well spent.
-import { state, curveFor, billWithoutSolar } from '../store.js';
+import { state, curveFor, typicalDayFor, billWithoutSolar } from '../store.js';
+import { buildScene, panelsOwned } from '../buildscene.js';
 import { esc } from '../charts.js';
 import { kwh as kwhText, peso } from '../format.js';
 import { saveCsv } from '../install.js';
@@ -16,16 +17,19 @@ document.addEventListener('click', e => { const g = e.target.closest?.('[data-go
 
 export function render(root) {
   const s = state.settings, free = state.tech?.strings?.filter(x => !x.used).length ?? null, $ = q => root.querySelector(q), qty = l => `${l.qty} ${l.unit}${l.qty === 1 ? '' : 's'}`;
-  if (cache.version !== state.version) { cache = { version: state.version, curves: { false: new Map(), true: new Map() }, none: null }; mem.best = null; }
+  if (cache.version !== state.version) { cache = { version: state.version, curves: { false: new Map(), true: new Map() }, days: new Map(), none: null }; mem.best = null; }
   root.innerHTML = `<div class="head"><h1>What if I buy this?</h1><p>Tested against 11 years of weather and your own daily use, in the cautious case, without selling power.</p>${tabs('buy')}</div>
+  <div class="c live w7 stretch" id="scene"></div>
   <div class="c w5 stretch"><div class="seg full" id="md" role="group" aria-label="What to plan"><button data-v="">Upgrade mine</button><button data-v="1">Whole new system</button></div>
    <label class="q" style="border:0;margin-top:8px"><span>Most I can spend <b id="budv"></b></span><input type="range" id="bud" min="50000" max="${CAP}" step="25000"></label><button class="btn p" id="find" style="width:100%">Find the best build</button><p id="msg" role="status" style="margin-top:8px"></p>
    <h2 style="margin-top:14px">Or try your own</h2><label class="q"><span>Panels <b id="pv"></b></span><input type="range" id="p" min="0" step="1"></label><p class="m" id="pnote"></p><label class="q"><span>Batteries, ${UNIT} kWh each <b id="bv"></b></span><input type="range" id="b" min="0" step="1"></label></div>
-  <div class="c w7 stretch" id="out"><h2>Working through 11 years of weather</h2><p class="m">This takes a moment.</p></div>
+  <div class="c result" id="out"><h2>Working through 11 years of weather</h2><p class="m">This takes a moment.</p></div>
   <div class="c w6 stretch"><h2>Is the last battery worth it?</h2><p class="m" id="c1t"></p><svg class="ch pickable" id="c1" aria-hidden="true"></svg></div>
   <div class="c w6 stretch"><h2>What goes unused on a normal day</h2><p class="m">Too small a battery wastes sun. Too big a battery sits unused.</p><p class="m lg"><span><i style="background:var(--sun)"></i>Sun with nowhere to go</span><span><i style="background:var(--bat)"></i>Battery space not used</span></p><svg class="ch pickable" id="c2" aria-hidden="true"></svg></div>
   <div class="c"><h2>Parts list and cost</h2><div id="bom"></div></div>`;
-  let opt, curve = null, run = 0;
+  const step = (list, now, by) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(now) + by))];
+  const scene = buildScene($('#scene'), { onPanels: by => { mem.n = step(opt.panels, mem.n, by); show(); }, onBatteries: by => { mem.m = step(opt.batteries, mem.m, by); controls(); paint(); } });
+  let opt, curve = null, run = 0, dayRun = 0;
   const curves = () => cache.curves[mem.isNew], load = async n => { const c = curves(); if (!c.has(n)) c.set(n, await curveFor(sizeOf(mem.isNew, s, n, 0).kwp, graphSizes(mem.isNew, s))); return c.get(n); };
   const list = (n, m) => partsList(mem.isNew, n, m, { own, inverterKw: s.inverterKw });
   // The first battery of a job also pays for the installer's visit.
@@ -37,21 +41,25 @@ export function render(root) {
     root.querySelectorAll('#md button').forEach(e => e.setAttribute('aria-pressed', !!e.dataset.v === mem.isNew)); $('#bud').value = b; $('#budv').textContent = b >= CAP ? 'no limit' : peso(b);
     $('#p').max = opt.panels.length - 1; $('#p').value = opt.panels.indexOf(mem.n); $('#p').disabled = opt.panels.length < 2; $('#b').max = opt.batteries.length - 1; $('#b').value = opt.batteries.indexOf(mem.m);
     $('#pv').textContent = `${add(mem.n)}${z.kwp} kWp${all}`; $('#bv').textContent = `${add(mem.m)}${+z.kwh.toFixed(1)} kWh${all}`; $('#p').setAttribute('aria-valuetext', $('#pv').textContent); $('#b').setAttribute('aria-valuetext', $('#bv').textContent);
+    scene.show({ isNew: mem.isNew, have: mem.isNew ? 0 : panelsOwned(s.kwp), haveKwh: mem.isNew ? 0 : s.kwh, n: mem.n, m: mem.m, minN: opt.panels[0], maxAdd: opt.panels.at(-1), minM: opt.batteries[0], canAdd: mem.m < opt.batteries.at(-1), kwp: z.kwp, kwh: z.kwh, date: new Date().toLocaleDateString('en-CA') });
     $('#pnote').textContent = opt.panels.length < 2 ? (free === 0 ? 'Every panel input on your inverter is in use.' : 'Your inverter has no room for another row of panels.') : '';
   }
   function paint() {
     if (!curve || cache.none == null) return; const { isNew, n, m } = mem, z = sizeOf(isNew, s, n, m), k = z.kwh, r = at(curve, k), cost = batteryCost(Math.max(1, m)), nextCost = batteryCost(m + 1), L1 = limitFor(curve, cost, GOOD), L2 = Math.max(L1, limitFor(curve, cost, NEAR)), c = list(n, m), same = !isNew && !n && !m;
     const last = lastSaves(curve, k), next = lastSaves(curve, k + UNIT), v = k <= L1 + 1e-6 ? 0 : k <= L2 + 1e-6 ? 1 : 2, room = Math.max(0, Math.floor((L1 - k) / UNIT + 1e-6)), save = (isNew ? cache.none : cache.now) - r.bill, back = c.likely / (save * 12), best = mem.best && mem.best.n === n && mem.best.m === m;
     const nextY = next == null ? '' : ` One more would take ${years(nextCost / (next * 12))} to pay for itself.`, say = [room > 1 ? `You could add up to ${room} more batteries before it stops paying off.` : room ? `One more battery would still pay off, in ${years(nextCost / (next * 12))}. Past that, it stops paying off.` : `This battery fits these panels.${nextY}`, `The last battery takes ${years(cost / (last * 12))} to pay for itself. The warranty is usually ${GOOD}.`, `The last battery takes ${years(cost / (last * 12))} to pay for itself. ${r.full < .6 ? 'Your panels cannot fill it on most days.' : 'Your home does not need that much at night.'}`][v];
+    scene.chip(v, `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg><span>${['Still good', 'Nearing the limit', 'Overspending'][v]}<small>${peso(r.bill)} a month</small></span>`); averageDay(z, r);
     const lo = curve[0].kwh, hi = curve.at(-1).kwh, pos = x => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100)), pin = (x, t, cl) => { const p = pos(x); return `<span class="pin ${cl}" style="left:${p}%"><em style="transform:translateX(${p < 16 ? -20 : p > 84 ? -80 : -50}%)">${t}</em></span>`; }, kt = `${+k.toFixed(1)} kWh`;
-    $('#out').innerHTML = `<div class="verdict v${v}" role="status">${best ? '<span class="tag">Best build for this budget</span>' : ''}<h2><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg>${['Still good', 'Nearing the limit', 'Overspending'][v]}</h2><p>${say}</p>${r.lost > .2 ? `<p>About ${Math.round(r.lost * 100)}% of the sun would have nowhere to go until you can sell it.</p>` : ''}</div>
-    <div class="gauge" aria-hidden="true"><div class="bar"><i class="zg" style="width:${pos(L1)}%"></i><i class="zw" style="width:${pos(L2) - pos(L1)}%"></i><i class="zb"></i></div>${pin(k, (same ? 'You now, ' : '') + kt, 'up')}${isNew || same ? '' : pin(s.kwh, 'You now', 'dn')}<div class="bar-row m" style="margin-top:${isNew || same ? 8 : 30}px"><span>Smaller battery</span><span>Bigger battery</span></div></div>
+    const was = root.querySelector('.gauge .pin.up')?.style.left; $('#out').innerHTML = `<div><div class="verdict v${v}" role="status">${best ? '<span class="tag">Best build for this budget</span>' : ''}<h2><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg>${['Still good', 'Nearing the limit', 'Overspending'][v]}</h2><p>${say}</p>${r.lost > .2 ? `<p>About ${Math.round(r.lost * 100)}% of the sun would have nowhere to go until you can sell it.</p>` : ''}</div>
+    <div class="gauge" aria-hidden="true"><div class="bar"><i class="zg" style="width:${pos(L1)}%"></i><i class="zw" style="width:${pos(L2) - pos(L1)}%"></i><i class="zb"></i></div>${pin(k, (same ? 'You now, ' : '') + kt, 'up')}${isNew || same ? '' : pin(s.kwh, 'You now', 'dn')}<div class="bar-row m" style="margin-top:${isNew || same ? 8 : 30}px"><span>Smaller battery</span><span>Bigger battery</span></div></div></div>
     <div class="facts">${[['Cost', same ? 'nothing' : c.low === c.high ? peso(c.likely) : `${thousands(c.low)} to ${thousands(c.high)}`], ['Average bill', `${peso(r.bill)} a month`], ['Pays for itself in', same ? '--' : save < 5 || back > 40 ? 'more than 40 years' : `${back.toFixed(1)} years`], ['Battery fills up', `${Math.round(r.full * 100)} of 100 days`], ['Battery runs out', `${Math.round(r.empty * 100)} of 100 nights`], ['Sun wasted', `${Math.round(r.lost * 100)}%`]].map(([a, b]) => `<div><small>${a}</small><strong>${b}</strong></div>`).join('')}</div>`;
+    if (was && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const p = root.querySelector('.gauge .pin.up'); p.animate([{ left: was }, { left: p.style.left }], { duration: 350, easing: 'ease-out' }); }
     const per = cost / GOOD / 12; $('#c1t').textContent = `The curve is what the last battery takes off your monthly bill. The dashed line is what it costs you per month over ${GOOD} years, ${peso(per)}. Where they cross, the sweet spot ends.`;
     const rows = curve.map(x => ({ ...x, save: lastSaves(curve, x.kwh) })), saves = rows.filter(x => x.save != null), top = Math.max(per * 1.5, ...saves.map(x => x.save));
     graph($('#c1'), saves, [['save', '--act', peso]], k, [lo, L1, L2, hi], nice(top), peso, per, k => lastSaves(curve, k)); graph($('#c2'), rows, [['waste', '--sun', x => kwhText(x)], ['unused', '--bat', x => kwhText(x)]], k, [lo, L1, L2, hi], nice(Math.max(4, ...rows.map(x => Math.max(x.waste, x.unused)))), x => `${+x.toFixed(1)} kWh`);
     parts(c, same);
   }
+  async function averageDay(z, r) { const me = ++dayRun, key = `${z.kwp}/${z.kwh}`; try { if (!cache.days.has(key)) cache.days.set(key, await typicalDayFor(z.kwp, z.kwh)); if (me === dayRun && root.isConnected) scene.day(cache.days.get(key), r.unused / z.kwh); } catch { /* the picture simply keeps its last day */ } }
   const nice = v => { const p = 10 ** Math.floor(Math.log10(v / 4)); return [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 10].map(x => x * p * 4).find(x => x >= v - 1e-9); };
   function graph(el, rows, series, k, [lo, L1, L2, hi], top, axis, line, value) {
     const W = Math.max(280, el.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(el.parentElement).paddingLeft)), H = 250, l = 64, rr = 12, t = 24, bt = 32, x = v => l + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (W - l - rr), y = v => t + (1 - Math.max(0, Math.min(v, top)) / top) * (H - t - bt); let o = '';
@@ -64,7 +72,7 @@ export function render(root) {
     series.forEach(([, col, f], i) => { const v = vals[i]; if (v == null) return; const up = vals.length < 2 || v > vals[1 - i] || (v === vals[1 - i] && !i), ty = Math.max(t + 14, Math.min(H - bt - 6, y(v) + (up ? -11 : 21))); o += `<circle cx="${x(k)}" cy="${y(v)}" r="6" fill="var(${col})" stroke="var(--card)" stroke-width="2"/><text class="v halo" x="${x(k) + (right ? 12 : -12)}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${f(v)}</text>`; });
     el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.innerHTML = o;
     const go = e => { const q = el.getBoundingClientRect(), v = lo + ((e.clientX - q.x) / q.width * W - l) / (W - l - rr) * (hi - lo), want = Math.round((v - (mem.isNew ? 0 : s.kwh)) / UNIT); mem.m = Math.max(opt.batteries[0], Math.min(opt.batteries.at(-1), want)); controls(); paint(); };
-    el.onclick = go; el.onpointermove = e => { if (e.pointerType === 'mouse' && e.buttons) go(e); };
+    el.onclick = go; el.onpointermove = e => { if (e.buttons) go(e); };
   }
   function parts(c, same) {
     if (same) { $('#bom').innerHTML = '<p class="m">Move a slider or press Find the best build, and the parts list appears here.</p>'; return; }
@@ -83,7 +91,7 @@ export function render(root) {
     try { let i = 0; for (const n of opt.panels) { b.textContent = `Checking ${++i} of ${opt.panels.length}`; await load(n); if (!root.isConnected || isNew !== mem.isNew) return; }
       const budget = mem.budget[isNew] >= CAP ? Infinity : mem.budget[isNew], { best, cheapest } = bestBuild({ isNew, s, curves: curves(), budget, own, inverterKw: s.inverterKw, ...opt });
       if (!best) { $('#msg').textContent = `No complete system fits this budget. The smallest costs about ${thousands(cheapest)}.`; return; }
-      mem.best = best; mem.n = best.n; mem.m = best.m; if (!best.n && !best.m && !isNew) $('#msg').textContent = 'Nothing in this budget beats what you already have.'; if (me === run) await show();
+      mem.best = best; mem.n = best.n; mem.m = best.m; if (!best.n && !best.m && !isNew) $('#msg').textContent = 'Nothing in this budget beats what you already have.'; if (me === run) { await show(); if (innerWidth < 820) $('#scene').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } catch (e) { fail(e); } finally { if (root.isConnected) mem.finding = false; b.disabled = false; b.textContent = 'Find the best build'; }
   }
   $('#md').onclick = e => { const v = e.target.dataset.v; if (v == null || !!v === mem.isNew) return; mem.isNew = !!v; mem.n = mem.isNew ? 12 : 0; mem.m = mem.isNew ? 2 : 0; mem.best = null; curve = null; $('#msg').textContent = ''; show(); };
@@ -91,5 +99,5 @@ export function render(root) {
   $('#p').oninput = e => { mem.n = opt.panels[+e.target.value]; show(); }; $('#b').oninput = e => { mem.m = opt.batteries[+e.target.value]; controls(); paint(); };
   $('#bom').onchange = e => { const id = e.target.dataset.id; if (!id) return; const v = e.target.value; if (v === '' || !(+v >= 0)) delete own[id]; else own[id] = +v; keep(); };
   show().then(() => { if (mem.finding && root.isConnected) find(); });      // new weather redraws the page: pick the search up again
-  return { resize: paint };
+  return { resize: () => { scene.resize(); paint(); }, theme: () => scene.theme(), destroy: () => scene.destroy() };
 }

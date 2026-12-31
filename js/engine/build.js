@@ -61,3 +61,11 @@ export function bestBuild({ isNew, s, curves, budget, own, inverterKw, panels, b
   for (const n of panels) for (const m of batteries) { const p = partsList(isNew, n, m, { own, inverterKw }); cheapest = Math.min(cheapest, p.likely); if (p.likely > budget) continue; const bill = at(curves.get(n), sizeOf(isNew, s, n, m).kwh).bill, total = bill + p.wear; if (!best || total < best.total) best = { n, m, bill, total, ...p }; }
   return { best, cheapest };
 }
+
+/** An average day with one size: 24 hourly means over every year. kW, and battery level at the end of the hour. */
+export function typicalDay({ weather, load, cal, s, kwp, kwh }) {
+  const n = weather.times.length, pv = new Float64Array(n); for (let i = 0; i < n; i++) pv[i] = Math.min(s.pvLimitKw, weather.p[i] * kwp * cal[weather.hour[i]]);
+  const r = simulate({ pv, load, leak: kwh ? s.leak : 0, inverterKw: s.inverterKw, bat: batterySpec(s, kwh), trace: true }), out = Array.from({ length: 24 }, () => ({ pv: 0, load: 0, buy: 0, waste: 0, soc: 0, n: 0 })), eta = Math.sqrt(s.roundTrip);
+  for (let i = 0, was = s.minSoc; i < n; i++) { const o = out[weather.hour[i]], d = (r.socSeries[i] - was) * kwh, into = d > 0 ? d / eta : d * eta; was = r.socSeries[i]; o.pv += pv[i]; o.load += load[i]; o.buy += r.buySeries[i]; o.soc += r.socSeries[i]; o.waste += Math.max(0, pv[i] + r.buySeries[i] - load[i] - into); o.n++; }
+  return out.map(({ n: k, ...o }) => Object.fromEntries(Object.entries(o).map(([key, v]) => [key, v / Math.max(1, k)])));
+}

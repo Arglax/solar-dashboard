@@ -128,4 +128,5 @@ async function work(m) {
 }
 export const size = (cells, { sell, use }) => work({ cells, sell, ...(use && { use }) });
 export const curveFor = (kwp, ks) => work({ type: 'curve', kwp, ks });
+export const typicalDayFor = (kwp, kwh) => work({ type: 'curve', day: true, kwp, kwh });
 export const billWithoutSolar = () => work({ type: 'curve' });
