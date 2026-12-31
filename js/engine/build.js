@@ -49,6 +49,11 @@ export function partsList(isNew, n, m, { own = {}, inverterKw = 8 } = {}) {
   return { lines, low: sum('low'), likely: sum('likely'), high: sum('high'), spare: sum('likely') - sum('likely') / SPARE, wear: lines.reduce((a, l) => a + l.likely * SPARE / l.life / 12, 0) };
 }
 
+/** The same list in four plain groups, spare allowance included, for the cost bar. */
+export const GROUPS = { panels: ['Panels', ['panel', 'mount', 'cable', 'mc4', 'dc', 'ground']], batteries: ['Batteries', ['battery', 'batcable']], inverter: ['Inverter and wiring', ['inverter', 'ac', 'meter']], work: ['Labor and permit', ['labor', 'permit']] };
+export const groupOf = id => Object.keys(GROUPS).find(g => GROUPS[g][1].includes(id));
+export const costGroups = list => Object.entries(GROUPS).map(([id, [name, ids]]) => ({ id, name, cost: list.lines.filter(l => ids.includes(l.id)).reduce((a, l) => a + l.likely, 0) * SPARE })).filter(g => g.cost > 0);
+
 export function at(curve, kwh) { const e = curve.length - 1, x = Math.max(curve[0].kwh, Math.min(curve[e].kwh, kwh)); let i = curve.findIndex(r => r.kwh >= x - 1e-9); if (i < 1) i = 1; const a = curve[i - 1], b = curve[i], f = (x - a.kwh) / (b.kwh - a.kwh); return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * f])); }
 /** What the last whole battery takes off the monthly bill. Null where the graph has no size one battery smaller. */
 export const lastSaves = (curve, kwh) => kwh - UNIT >= curve[0].kwh - 1e-9 && kwh <= curve.at(-1).kwh + 1e-9 ? at(curve, kwh - UNIT).bill - at(curve, kwh).bill : null;

@@ -4,7 +4,7 @@ import { buildScene, panelsOwned } from '../buildscene.js';
 import { esc } from '../charts.js';
 import { kwh as kwhText, peso } from '../format.js';
 import { saveCsv } from '../install.js';
-import { UNIT, GOOD, NEAR, options, sizeOf, graphSizes, partsList, at, lastSaves, limitFor, bestBuild } from '../engine/build.js';
+import { UNIT, GOOD, NEAR, options, sizeOf, graphSizes, partsList, at, lastSaves, limitFor, bestBuild, costGroups, groupOf } from '../engine/build.js';
 
 const CAP = 1000000, thousands = v => peso(Math.round(v / 1000) * 1000), years = v => v > 40 || !(v > 0) ? 'more than 40 years' : v < 1.5 ? 'about 1 year' : `about ${Math.round(v)} years`;
 const ICON = ['<circle cx="14" cy="14" r="12"/><path d="m8.5 14.5 4 4 7.5-8.5"/>', '<path d="M14 3 26 25H2z"/><path d="M14 11v6M14 20.8v.2"/>', '<circle cx="14" cy="14" r="12"/><path d="m9.5 9.5 9 9M18.5 9.5l-9 9"/>'];
@@ -29,7 +29,7 @@ export function render(root) {
   <div class="c"><h2>Parts list and cost</h2><div id="bom"></div></div>`;
   const step = (list, now, by) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(now) + by))];
   const scene = buildScene($('#scene'), { onPanels: by => { mem.n = step(opt.panels, mem.n, by); show(); }, onBatteries: by => { mem.m = step(opt.batteries, mem.m, by); controls(); paint(); } });
-  let opt, curve = null, run = 0, dayRun = 0;
+  let opt, curve = null, run = 0, dayRun = 0, lit = null;
   const curves = () => cache.curves[mem.isNew], load = async n => { const c = curves(); if (!c.has(n)) c.set(n, await curveFor(sizeOf(mem.isNew, s, n, 0).kwp, graphSizes(mem.isNew, s))); return c.get(n); };
   const list = (n, m) => partsList(mem.isNew, n, m, { own, inverterKw: s.inverterKw });
   // The first battery of a job also pays for the installer's visit.
@@ -75,11 +75,15 @@ export function render(root) {
     el.onclick = go; el.onpointermove = e => { if (e.buttons) go(e); };
   }
   function parts(c, same) {
-    if (same) { $('#bom').innerHTML = '<p class="m">Move a slider or press Find the best build, and the parts list appears here.</p>'; return; }
-    const { isNew, n, m } = mem, mine = Object.keys(own).length;
-    $('#bom').innerHTML = `<div class="scroll"><table class="bom"><thead><tr><th scope="col">Item</th><th scope="col" class="qc">Quantity</th><th scope="col">Price each</th><th scope="col">Amount</th></tr></thead><tbody>${c.lines.map(l => `<tr><td>${esc(l.name)}${l.sure ? '' : ' <span class="tag warn">placeholder</span>'}<small class="qs">${qty(l)}</small></td><td class="qc">${qty(l)}</td><td><input type="number" min="0" inputmode="numeric" data-id="${l.id}" aria-label="Price of ${esc(l.name)}" value="${Math.round(l.each)}"></td><td>${peso(l.likely)}</td></tr>`).join('')}<tr><td>Spare allowance, 10%</td><td class="qc"></td><td></td><td>${peso(c.spare)}</td></tr><tr class="sum"><td><b>Likely total</b></td><td class="qc"></td><td></td><td><b>${peso(c.likely)}</b></td></tr></tbody></table></div>
+    if (same) { lit = null; scene.point(null); $('#bom').innerHTML = '<p class="m">Move a slider or press Find the best build, and the parts list appears here.</p>'; return; }
+    const { isNew, n, m } = mem, mine = Object.keys(own).length, groups = costGroups(c), before = isNew ? cache.none : cache.now, after = at(curve, sizeOf(isNew, s, n, m).kwh).bill; if (!groups.some(g => g.id === lit)) lit = null;
+    $('#bom').innerHTML = `<div class="two"><div><h3>Where the money goes</h3><p class="m">Tap a part to see it in the picture and in the list.</p><div class="cost">${groups.map(g => `<button data-g="${g.id}" class="g-${g.id}" style="flex:${g.cost} 1 0" aria-label="${g.name}, ${peso(g.cost)}"></button>`).join('')}</div><div class="key">${groups.map(g => `<button data-g="${g.id}"><i class="g-${g.id}"></i>${g.name} <b>${thousands(g.cost)}</b></button>`).join('')}</div></div>
+    <div><h3>Your monthly bill</h3><p class="m">${isNew ? 'Without solar, then with this system.' : 'Today, then with this build.'}</p>${[[isNew ? 'Without solar' : 'Today', before, 'was'], ['With this', after, 'now']].map(([a, b, k]) => `<div class="bill"><span>${a}</span><i class="${k}" style="width:${Math.max(1, b / Math.max(before, after) * 100)}%"></i><b>${peso(b)}</b></div>`).join('')}</div></div>
+    <div class="scroll"><table class="bom"><thead><tr><th scope="col">Item</th><th scope="col" class="qc">Quantity</th><th scope="col">Price each</th><th scope="col">Amount</th></tr></thead><tbody>${c.lines.map(l => `<tr data-g="${groupOf(l.id)}"><td>${esc(l.name)}${l.sure ? '' : ' <span class="tag warn">placeholder</span>'}<small class="qs">${qty(l)}</small></td><td class="qc">${qty(l)}</td><td><input type="number" min="0" inputmode="numeric" data-id="${l.id}" aria-label="Price of ${esc(l.name)}" value="${Math.round(l.each)}"></td><td>${peso(l.likely)}</td></tr>`).join('')}<tr><td>Spare allowance, 10%</td><td class="qc"></td><td></td><td>${peso(c.spare)}</td></tr><tr class="sum"><td><b>Likely total</b></td><td class="qc"></td><td></td><td><b>${peso(c.likely)}</b></td></tr></tbody></table></div>
     <p class="m" style="margin-top:12px">${c.low === c.high ? '' : `Could be ${thousands(c.low)} to ${thousands(c.high)}. `}Type a supplier's price over any line and everything updates. Placeholders are rough guesses, not real quotes.</p><div class="bar-row noprint" style="justify-content:flex-start;margin-top:12px"><button class="btn" id="csv">Save list (CSV)</button>${mine ? '<button class="btn" id="reset">Undo my prices</button>' : ''}</div>
     ${!isNew && n ? `<p style="margin-top:16px"><b>${free ? `Goes on ${free === 1 ? 'the free panel input' : 'the free panel inputs'}` : 'Needs a free panel input'}.</b> Panels on one input must be the same model and face one way. They need about ${Math.ceil(n * 3.1)} m² of roof.</p>` : ''}${isNew ? `<p style="margin-top:16px"><b>Roof needed:</b> about ${Math.ceil(n * 3.1)} m².</p>` : ''}${!isNew && m ? '<p style="margin-top:8px"><b>Ask for the same battery brand and model.</b> Mixed packs do not share the load evenly.</p>' : ''}<p style="margin-top:8px"><b>Before buying:</b> a licensed electrical engineer must confirm panel voltage, wire sizes, breakers, roof strength and the permit.</p>`;
+    const point = g => { $('#bom').querySelectorAll('[data-g]').forEach(e => { e.classList.toggle('dim', !!g && e.dataset.g !== g); if (e.tagName === 'BUTTON') e.setAttribute('aria-pressed', e.dataset.g === g); }); scene.point(g); }; point(lit);
+    $('#bom').querySelectorAll('button[data-g]').forEach(b => { b.onclick = () => { lit = lit === b.dataset.g ? null : b.dataset.g; point(lit); }; b.onpointerenter = e => { if (e.pointerType === 'mouse') point(b.dataset.g); }; b.onpointerleave = e => { if (e.pointerType === 'mouse') point(lit); }; });
     $('#csv').onclick = () => saveCsv('solar-parts-list.csv', ['Item,Quantity,Unit,Price each (PHP),Amount (PHP),Price source', ...c.lines.map(l => [`"${l.name}"`, l.qty, l.unit, Math.round(l.each), Math.round(l.likely), own[l.id] != null ? 'your price' : l.sure ? 'market guide' : 'placeholder'].join(',')), `"Spare allowance, 10%",,,,${Math.round(c.spare)},`, `Likely total,,,,${Math.round(c.likely)},`].join('\n'));
     $('#reset')?.addEventListener('click', () => { for (const k in own) delete own[k]; keep(); });
   }

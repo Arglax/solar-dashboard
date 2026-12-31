@@ -20,5 +20,5 @@ export async function readNow(f) { const j = await get(f, 'now'); return j?.live
 export const WHY = {
   off: 'Sharing was turned off at home, or this link is old. Ask for a new link.',
   locked: 'This link does not open the home. Copy the whole link and try again.',
-  offline: 'No connection to the shared readings right now.',
+  offline: 'The newest readings could not be reached. Check your internet, then try again.',
 };

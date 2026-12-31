@@ -24,10 +24,10 @@ export function createSky(svg, L, { onDrag } = {}) {
     <g class="orb sun"><circle r="${r * 3.4}" fill="url(#${id}g)"/><g class="rays">${Array.from({ length: 12 }, (_, i) => `<path d="M0 ${-r * 1.28}V${-r * (i % 2 ? 1.52 : 1.72)}" transform="rotate(${i * 30})"/>`).join('')}</g><circle class="face" r="${r}" fill="url(#${id}s)"/><circle class="hit" r="${Math.max(24, r * 1.7)}"/></g>
     <g class="orb moon"><circle r="${r * 2.8}" fill="url(#${id}m)"/><circle r="${r * .92}" fill="#39425f"/><g class="lit"><path class="shape" fill="#f4f1e4"/><g clip-path="url(#${id}c)" fill="#d3cfbd">${[[-.35, -.3, .2], [.3, -.42, .13], [.12, .12, .24], [-.3, .4, .15], [.48, .34, .12], [-.62, .06, .1]].map(([x, y, q]) => `<circle cx="${x * r}" cy="${y * r}" r="${q * r}"/>`).join('')}</g></g><circle class="hit" r="${Math.max(24, r * 1.7)}"/></g>
     <g class="clouds">${[[.16, .42, 1, 46], [.7, .3, .82, 60], [.42, .62, 1.12, 74], [.9, .66, .74, 52]].map(([x, y, s, t]) => `<g transform="translate(${x * W} ${L.top + (L.hills - L.top) * y})"><g class="cloud" style="animation-duration:${t}s">${puff(s * (small ? .62 : 1))}</g></g>`).join('')}</g>
-    <path class="hill far" d="${hills(L.hills + 4, small ? 24 : 40, small ? 3 : 5)}"/>`;
-  svg.prepend(g); const $ = q => g.querySelector(q), stops = g.querySelectorAll(`#${id}a stop`), sun = $('.sun'), moon = $('.moon'), far = $('.hill.far'); let now = null, frame = 0, opt = { date: '2026-01-01', cloud: 0 }, T = sunTimes(opt.date), M = moonPhase(opt.date);
+    <path class="hill far" d="${hills(L.hills + 6, small ? 18 : 28, small ? 3 : 5)}"/>`;
+  svg.prepend(g); const $ = q => g.querySelector(q), stops = g.querySelectorAll(`#${id}a stop`), sun = $('.sun'), moon = $('.moon'), far = $('.hill.far'); let now = null, frame = 0, opt = { cloud: 0 }, T, M;
   far.style.fill = `url(#${id}h)`; $('defs').insertAdjacentHTML('beforeend', `<linearGradient id="${id}h" gradientUnits="userSpaceOnUse" x1="0" y1="${L.hills - 40}" x2="0" y2="${Math.min(H, L.hills + H * .2)}"><stop offset="0"/><stop offset="1"/></linearGradient>`); const hs = g.querySelectorAll(`#${id}h stop`);
-  const place = t => `translate(${(mid - reach + 2 * reach * t).toFixed(1)} ${(L.hills + r * .9 - Math.sin(Math.PI * clamp(t)) * (L.hills + r * .9 - L.top)).toFixed(1)})`;
+  const place = t => `translate(${(mid - reach + 2 * reach * t).toFixed(1)} ${(L.hills + r * .55 - Math.sin(Math.PI * clamp(t)) ** .85 * (L.hills + r * .55 - L.top)).toFixed(1)})`;
   function draw(h) {
     now = h; const x = ((h % 24) + 24) % 24, day = T.set - T.rise, t = (x - T.rise) / day, night = 24 - day, u = (((x - T.set) % 24) + 24) % 24 / night, height = t > -.2 && t < 1.2 ? Math.sin(Math.PI * t) : -1, c = palette(height), dark = height < -.02;
     stops.forEach((s, i) => s.setAttribute('stop-color', c[i])); hs[0].setAttribute('stop-color', c[3]); hs[1].setAttribute('stop-color', c[2]);
@@ -35,17 +35,21 @@ export function createSky(svg, L, { onDrag } = {}) {
     $('.stars').style.opacity = clamp(-height / .25) * (1 - opt.cloud * .7); const cl = $('.clouds'); cl.style.fill = dark ? '#3a4566' : height < .15 ? '#f3d3c0' : document.documentElement.dataset.theme === 'dark' ? '#8fa6bd' : '#ffffff'; [...cl.children].forEach((e, i) => { e.style.opacity = clamp(opt.cloud * 4.6 - i) * (dark ? .55 : .92); }); $('.sun .rays').style.opacity = 1 - opt.cloud * .8;
     svg.parentElement?.classList.toggle('after-dark', dark); return { dark, height };
   }
+  function day(date) { T = sunTimes(date); M = moonPhase(date); const s = moonShape(M.phase, r * .92); $('.moon .lit').setAttribute('transform', `scale(${s.flip} 1)`); $('.moon .shape').setAttribute('d', s.d); $(`#${id}c path`).setAttribute('d', s.d); }
   function set(h, o = {}) {
-    opt = { ...opt, ...o }; if (o.date) { T = sunTimes(opt.date); M = moonPhase(opt.date); const s = moonShape(M.phase, r * .92); $('.moon .lit').setAttribute('transform', `scale(${s.flip} 1)`); $('.moon .shape').setAttribute('d', s.d); $(`#${id}c path`).setAttribute('d', s.d); }
+    opt = { ...opt, ...o };
     cancelAnimationFrame(frame); if (now == null || still.matches || o.jump) return draw(h);
     let from = ((now % 24) + 24) % 24, d = h - from; if (o.forward ? d < 0 : d < -12) d += 24; else if (!o.forward && d > 12) d -= 24; const ms = o.forward ? 860 : 420, t0 = performance.now(), step = t => { const f = clamp((t - t0) / ms), e = o.forward ? f : 1 - (1 - f) ** 3; draw(from + d * e); if (f < 1 && g.isConnected) frame = requestAnimationFrame(step); }; frame = requestAnimationFrame(step);
   }
+  day('2026-01-01');
   for (const [el, isSun] of [[sun, true], [moon, false]]) {
     let start = null, moved = false; el.onpointerdown = e => { start = { x: e.clientX, h: now }; moved = false; el.setPointerCapture(e.pointerId); e.preventDefault(); };
     el.onpointermove = e => { if (!start) return; const k = W / svg.getBoundingClientRect().width, dx = (e.clientX - start.x) * k; if (Math.abs(dx) > 5) moved = true; if (moved) { hideTip(); const span = isSun ? T.set - T.rise : 24 - (T.set - T.rise), h = (((start.h + dx / (2 * reach) * span) % 24) + 24) % 24; onDrag?.(Math.floor(h)); } };
     el.onpointerup = el.onpointercancel = e => { if (start && !moved && e.type === 'pointerup') { showTip(isSun ? `<b>Sun</b>Rises about ${timeText(T.rise)}<br>Sets about ${timeText(T.set)}` : `<b>${M.name}</b>About ${Math.round(M.lit * 100)}% lit`, e.clientX, e.clientY); setTimeout(hideTip, 2600); } start = null; };
   }
-  return { set, redraw: () => now != null && draw(now), times: () => T, destroy: () => { cancelAnimationFrame(frame); g.remove(); } };
+  // An hour is drawn at its middle, but the hours of sunrise and sunset are drawn while the sun is still in view.
+  const middle = h => h < T.rise && h + 1 > T.rise ? Math.min(h + .95, T.rise + .5) : h < T.set && h + 1 > T.set ? Math.max(h + .02, T.set - .5) : h + .5;
+  return { set, day, middle, redraw: () => now != null && draw(now), times: () => T, destroy: () => { cancelAnimationFrame(frame); g.remove(); } };
 }
 /** How cloudy each hour was, 0 to 1: the hour's sun against the best the same hour did within two weeks. */
 export function cloudiness(potential, date, hour) {

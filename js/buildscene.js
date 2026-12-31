@@ -40,7 +40,7 @@ export function buildScene(box, { onPanels, onBatteries }) {
   let skyDay = null;
   function stack() {
     const old = Math.max(0, Math.round(v.haveKwh / UNIT)), n = old + v.m, max = 5, cols = n + (v.canAdd ? 1 : 0) > max ? 2 : 1, bw = L.small ? (cols > 1 ? 38 : 60) : (cols > 1 ? 66 : 96), bh = L.small ? 26 : 34, foot = L.roof[1] + L.roof[3] + L.wall, g = $('#stack'); let o = '';
-    for (let i = 0; i < n; i++) { const c = Math.floor(i / max), r = i % max, x = L.bat[0] + c * (bw + 5), y = foot - 6 - (r + 1) * (bh + 4); o += `<g class="unit${i >= old ? ' new' : ''}${i === n - 1 && shown.units >= 0 && n > shown.units ? ' fall' : ''}" data-u="${i}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="5" fill="var(--f1)" stroke="var(--edge)" stroke-width="1.3"/><rect class="cellbar" x="${x + 4}" y="${y + 4}" width="${bw - 8}" height="${bh - 8}" rx="3"/><rect class="fillbar" x="${x + 4}" y="${y + 4}" width="${bw - 8}" height="${bh - 8}" rx="3"/></g>`; }
+    for (let i = 0; i < n; i++) { const c = Math.floor(i / max), r = i % max, x = L.bat[0] + c * (bw + 5), y = foot - 6 - (r + 1) * (bh + 4); o += `<g class="unit${i >= old ? ' new' : ''}${shown.units >= 0 && i >= shown.units ? ' fall' : ''}" data-u="${i}" style="animation-delay:${Math.max(0, i - Math.max(0, shown.units)) * 160}ms"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="5" fill="var(--f1)" stroke="var(--edge)" stroke-width="1.3"/><rect class="cellbar" x="${x + 4}" y="${y + 4}" width="${bw - 8}" height="${bh - 8}" rx="3"/><rect class="fillbar" x="${x + 4}" y="${y + 4}" width="${bw - 8}" height="${bh - 8}" rx="3"/></g>`; }
     if (v.canAdd) { const c = Math.min(1, Math.floor(n / max)), r = n - c * max, x = L.bat[0] + c * (bw + 5), y = foot - 6 - (r + 1) * (bh + 4); if (r < max) o += `<g class="ghost"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="5"/><path d="M${x + bw / 2 - 6} ${y + bh / 2}h12M${x + bw / 2} ${y + bh / 2 - 6}v12"/></g>`; }
     g.innerHTML = o; g.querySelectorAll('.unit.new').forEach(e => e.onclick = () => onBatteries(-1)); g.querySelector('.ghost')?.addEventListener('click', () => onBatteries(1)); shown.units = n;
   }
@@ -50,7 +50,7 @@ export function buildScene(box, { onPanels, onBatteries }) {
     svg.setAttribute('aria-label', `House with ${all} panels and ${+v.kwh.toFixed(1)} kWh of battery.`); tick();
   }
   function tick() {
-    const h = v.day?.[hour]; $('#bhr').value = hour; $('#bhl').textContent = clock(hour); if (!sky) return; sky.set(hour + .5, { ...(skyDay !== v.date && { date: skyDay = v.date }), cloud: .18, forward: !!timer }); const T = sky.times(); svg.classList.toggle('night', hour + .5 < T.rise || hour + .5 > T.set); if (!h) return;
+    const h = v.day?.[hour]; $('#bhr').value = hour; $('#bhl').textContent = clock(hour); if (!sky) return; if (skyDay !== v.date) sky.day(skyDay = v.date); const T = sky.times(), when = sky.middle(hour); sky.set(when, { cloud: .18, forward: !!timer }); svg.classList.toggle('night', when < T.rise || when > T.set); if (!h) return;
     const lost = h.pv > .05 ? h.waste / h.pv : 0, all = v.have + v.n, idle = Math.round(all * lost); svg.style.setProperty('--shine', `${Math.round(Math.min(1, h.pv / (v.kwp * .55)) * 60)}%`); svg.querySelectorAll('.slot').forEach(e => e.classList.toggle('idle', +e.dataset.i >= all - idle && +e.dataset.i < all));
     const units = svg.querySelectorAll('.unit'), each = 1 / Math.max(1, units.length); units.forEach((e, i) => { const f = Math.max(0, Math.min(1, (h.soc - i * each) / each)), b = e.querySelector('.fillbar'); b.style.transform = `scaleX(${f.toFixed(3)})`; });
     const lazy = v.unusedShare > .12 ? Math.floor(units.length * v.unusedShare) : 0; units.forEach((e, i) => e.classList.toggle('lazy', i >= units.length - lazy));
@@ -62,7 +62,9 @@ export function buildScene(box, { onPanels, onBatteries }) {
   return {
     /** have/haveKwh: owned already. n/m: added. day: 24 hourly means. */
     show(x) { const fresh = !v || v.isNew !== x.isNew || v.have !== x.have || v.maxAdd !== x.maxAdd; v = { ...v, ...x }; if (fresh || !L) draw(); paint(); },
-    day(day, unusedShare) { v.day = day; v.unusedShare = unusedShare; tick(); }, chip(cls, text) { const c = $('#chip'); c.className = `chip v${cls}`; c.innerHTML = text; },
+    day(day, unusedShare) { v.day = day; v.unusedShare = unusedShare; tick(); }, 
+    /** Lights up one part of the picture: 'panels', 'batteries' or null. */
+    point(part) { svg.classList.toggle('point-p', part === 'panels'); svg.classList.toggle('point-b', part === 'batteries'); }, chip(cls, text) { const c = $('#chip'); c.className = `chip v${cls}`; c.innerHTML = text; },
     resize() { if (!v) return; draw(); paint(); }, theme() { sky?.redraw(); }, destroy() { clearInterval(timer); sky?.destroy(); },
   };
 }
