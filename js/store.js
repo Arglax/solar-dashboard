@@ -120,9 +120,12 @@ async function poll() {
 }
 
 let worker, seq = 0, inited = null; const wait = new Map();
-export async function size(cells, { sell, use = { scale: 1, shiftKwh: 0 } }) {
+async function work(m) {
   if (!worker) { worker = new Worker(new URL('./engine/sizing-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); data.error ? w[1](new Error(data.error)) : w[0](data.out); }; }
   const ask = m => new Promise((ok, no) => { m.id = ++seq; wait.set(m.id, [ok, no]); worker.postMessage(m); });
   if (inited !== state.version) { inited = state.version; await ask({ type: 'init', times: weather.times, p: weather.p, days: state.days, hours: state.hours, cal: { low: state.cal.low, high: state.cal.high } }); }
-  return ask({ cells, sell, use, s: state.settings });
+  return ask({ use: { scale: 1, shiftKwh: 0 }, ...m, s: state.settings });
 }
+export const size = (cells, { sell, use }) => work({ cells, sell, ...(use && { use }) });
+export const curveFor = (kwp, ks) => work({ type: 'curve', kwp, ks });
+export const billWithoutSolar = () => work({ type: 'curve' });

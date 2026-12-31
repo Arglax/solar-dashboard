@@ -1,4 +1,5 @@
 import { indexWeather, longLoad, longRun } from './model.js';
+import { sizeCurve } from './build.js';
 let ctx = null;
 onmessage = ({ data: q }) => {
   try {
@@ -8,6 +9,7 @@ onmessage = ({ data: q }) => {
       if (!ctx.loads.has(k)) { if (ctx.loads.size > 6) ctx.loads.clear(); ctx.loads.set(k, longLoad(ctx.weather.times, ctx.days, ctx.hours, { hot, ...q.use }).load); }
       return ctx.loads.get(k);
     };
+    if (q.type === 'curve') { const c = { weather: ctx.weather, load: load(true), cal: ctx.cal.low, s: q.s }; postMessage({ id: q.id, out: q.ks ? sizeCurve({ ...c, kwp: q.kwp, ks: q.ks }) : longRun({ ...c, kwp: 0, kwh: 0, sell: false }).avg }); return; }
     const out = q.cells.map(([kwp, kwh]) => ({ kwp, kwh,
       cautious: longRun({ weather: ctx.weather, load: load(true), cal: ctx.cal.low, s: q.s, kwp, kwh, sell: q.sell }),
       good: longRun({ weather: ctx.weather, load: load(false), cal: ctx.cal.high, s: q.s, kwp, kwh, sell: q.sell }) }));

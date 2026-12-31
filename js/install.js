@@ -15,3 +15,7 @@ export function setup(offline) {
   if (!isIOS && !inApp) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'manifest.webmanifest' }));
   if (offline && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+export function saveCsv(name, text) {
+  if (inApp) return SolarApp.save(name, text);
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv' })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}

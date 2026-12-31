@@ -1,4 +1,5 @@
 import { state, size, setSettings } from '../store.js';
+import { render as simulator, tabs } from './simulator.js';
 import { showTip, hideTip, esc } from '../charts.js';
 import { totals, months } from '../engine/insights.js';
 import { kwh, peso, pct, range } from '../format.js';
@@ -6,9 +7,10 @@ const q = { sell: false, scale: 1, shiftKwh: 0, goal: 1000, price: { kwp: 60000,
 
 const axes = s => { const max = s.pvMaxKwp, P = [0, 2, 4, 5.5, 7].map(a => +(s.kwp + a).toFixed(2)).filter(v => v < max - 0.4); P.push(Math.max(max, s.kwp)); return { P: [...new Set(P)], B: [0, 5, 10, 15, 25].map(a => +(s.kwh + a).toFixed(1)) }; };
 const cost = c => (c.kwp - state.settings.kwp) * q.price.kwp + (c.kwh - state.settings.kwh) * q.price.kwh;
-export function render(root) {
+export function render(root, arg) {
+  if (arg !== 'sizes') return simulator(root);
   const s = state.settings, t = totals(state);
-  root.innerHTML = `<div class="head"><h1>What would it take to stop paying for electricity?</h1><p>Every option is run through 11 years of real weather with your own daily use. Ranges run from a good case to a cautious one.</p></div>
+  root.innerHTML = `<div class="head"><h1>What would it take to stop paying for electricity?</h1><p>Every option is run through 11 years of real weather with your own daily use. Ranges run from a good case to a cautious one.</p>${tabs('sizes')}</div>
   <div class="c w5 stretch"><h2>1. Your home</h2><div class="f"><span>Panels now</span><b>${s.kwp} kWp</b></div><div class="f"><span>Battery now</span><b>${s.kwh} kWh</b></div><div class="f"><span>Average use</span><b>${kwh(t.load / t.days)} a day</b></div>
    <h2 style="margin-top:18px">2. Your plans</h2><p class="m" id="sl">Can you sell extra power? This is net metering, and your utility must approve it first.</p><div class="seg full" id="sell" role="group" aria-labelledby="sl"><button data-v="0">Not yet</button><button data-v="1">If I get it</button></div>
    <label class="q" id="cr"><span>Credit for each kWh sold <b id="crv"></b></span><input type="range" id="credit" min="3" max="12" step="0.5"></label>

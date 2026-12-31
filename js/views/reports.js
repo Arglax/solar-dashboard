@@ -1,4 +1,5 @@
 import { state } from '../store.js';
+import { saveCsv } from '../install.js';
 import { lines, esc } from '../charts.js';
 import { months, totals, panelTrend, rate } from '../engine/insights.js';
 import { checkup } from './history.js';
@@ -35,8 +36,7 @@ function tech(t, ms) {
 }
 function csv() {
   const head = 'time,pv_kwh,load_kwh,import_kwh,export_kwh,soc_pct,soc_estimated', rows = state.hours.map((h, i) => { const l = state.levels[i]; return [h.t, h.pv, h.load, h.buy, h.sell, l.soc == null ? '' : (l.soc * 100).toFixed(0), l.est ? 1 : 0].join(','); });
-  if (window.SolarApp) return SolarApp.save('solar-home-hourly.csv', head + '\n' + rows.join('\n'));
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([head + '\n' + rows.join('\n')], { type: 'text/csv' })), download: 'solar-home-hourly.csv' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveCsv('solar-home-hourly.csv', head + '\n' + rows.join('\n'));
 }
 export function render(root, arg) {
   if (arg === 'technician' || arg === 'owner') who = arg; const t = totals(state), ms = months(state);

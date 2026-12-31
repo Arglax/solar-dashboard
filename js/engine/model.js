@@ -128,10 +128,10 @@ export function shift(day, kwh) {
 }
 
 /** weather: { times, p } with p = kWh per kWp before calibration. Runs one system size through every year. */
-export function longRun({ weather, load, cal, s, kwp, kwh, sell }) {
-  const n = weather.times.length, pv = new Float64Array(n);
-  for (let i = 0; i < n; i++) pv[i] = Math.min(s.pvLimitKw, weather.p[i] * kwp * cal[weather.hour[i]]);
-  const r = simulate({ pv, load, leak: kwh ? s.leak : 0, inverterKw: s.inverterKw, exportLimitKw: sell ? s.inverterKw : 0, bat: batterySpec(s, kwh) });
+export function longRun({ weather, load, cal, s, kwp, kwh, sell, done }) {
+  const n = weather.times.length, pv = new Float64Array(done ? 0 : n);
+  if (!done) for (let i = 0; i < n; i++) pv[i] = Math.min(s.pvLimitKw, weather.p[i] * kwp * cal[weather.hour[i]]);
+  const r = done ?? simulate({ pv, load, leak: kwh ? s.leak : 0, inverterKw: s.inverterKw, exportLimitKw: sell ? s.inverterKw : 0, bat: batterySpec(s, kwh) });
   const m = weather.months.map(() => ({ buy: 0, sell: 0 }));
   for (let i = 0; i < n; i++) { const o = m[weather.mi[i]]; o.buy += r.buySeries[i]; o.sell += r.sellSeries[i]; }
   const bills = billsWithCredit(m, { tariff: { ...MERALCO_2026_12, exportCredit: s.credit }, scale: s.rateScale, netMetering: sell }).map(b => b.pay);

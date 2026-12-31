@@ -8,7 +8,7 @@ A plain-language dashboard and battery planner for homes with solar panels and a
 
 - **Dashboard:** animated power flow you can play hour by hour, what happened that day, and a 7-day forecast.
 - **History:** every month and day, with a checkup of panels, battery and wasted sun.
-- **Planner:** tests panel and battery sizes against 11 years of weather and your own daily use.
+- **Planner:** slide a battery or panel size and see at once if it is still good, nearing the limit or overspending. It can pick the best build for a budget and write a priced parts list, for an upgrade or a whole new system. Everything is tested against 11 years of weather and your own daily use.
 - **News:** only stories about prices, rules, safety and home solar.
 - **Reports:** one page for the owner, one for technicians and engineers. Both print to PDF.
 
@@ -38,7 +38,7 @@ It only sends the Modbus read command, so it cannot change a setting. It answers
 On the computer that runs the collector, open **Settings** and press **Share with family**. Scan the code or send the link.
 
 - **iPhone:** open the link in Safari, tap **Share**, then **Add to Home Screen**.
-- **Android:** open the link in Chrome and install it, or use the Android app (`tools/build-android.mjs` builds it).
+- **Android:** open the link in Chrome and install it, or use the [Android app](https://github.com/Arglax/solar-dashboard/releases/latest) (`tools/build-android.mjs` builds it).
 
 Readings are locked on your computer with a key that exists only in the family link, then kept as an unlisted gist in your GitHub account. This needs the [GitHub command line tool](https://cli.github.com), signed in. **Stop sharing** deletes the gist. Phones keep the last readings and open without internet.
 
@@ -48,6 +48,8 @@ Readings are locked on your computer with a key that exists only in the family l
 2. Each size runs hour by hour through every year since 2016, with days drawn from your own use.
 3. Bills use Meralco's December 2026 table, or your own bill.
 4. The cautious case assumes weaker afternoons and a hotter March to May when those months were not measured. The good case does not.
+
+Panel and battery prices in the parts list are typical Philippine prices from December 2026. Lines marked *placeholder* are rough guesses. Type in your supplier's prices.
 
 The technician report shows how closely the model matches your real grid use. Results are estimates. A licensed electrical engineer must check any design before you buy or install.
 
