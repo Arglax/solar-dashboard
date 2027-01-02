@@ -1,0 +1,123 @@
+{
+ "updated": "2027-01-02T06:44:51.190Z",
+ "key": [
+  {
+   "tag": "Prices",
+   "title": "China ends its battery export rebate on January 1, 2027",
+   "text": "Batteries made in China may cost more from now on. The rebate on solar panels already ended on April 1, 2026.",
+   "until": "2027-06-30",
+   "links": [
+    {
+     "name": "ESS News",
+     "url": "https://www.ess-news.com/2026/01/09/battery-export-costs-set-to-rise-as-china-cuts-vat-rebates/"
+    },
+    {
+     "name": "TaiyangNews",
+     "url": "https://taiyangnews.info/markets/china-to-remove-solar-export-tax-rebates-from-april-1-2026"
+    }
+   ]
+  }
+ ],
+ "failed": [],
+ "items": [
+  {
+   "title": "The next rooftop solar breakthrough may be financing, not technology",
+   "url": "https://powerphilippines.com/the-next-rooftop-solar-breakthrough-may-be-financing-not-technology/",
+   "source": "Power Philippines",
+   "date": "2026-12-29T04:00:00.000Z",
+   "topic": "rules",
+   "why": "Philippine rules or programs for solar homes.",
+   "ph": true
+  },
+  {
+   "title": "The PV Review, 2026: High prices, low deployment and company shutdowns highlight uncertain solar financial dynamics",
+   "url": "https://www.pv-tech.org/pv-review-2026-high-prices-low-deployment-company-shutdowns-uncertain-solar-financial-dynamics/",
+   "source": "PV Tech",
+   "date": "2026-12-24T14:00:00.000Z",
+   "topic": "price",
+   "why": "May affect what you pay for an upgrade.",
+   "ph": false
+  },
+  {
+   "title": "Cybersecurity and balcony solar lead PV Tech’s top ten stories of 2026",
+   "url": "https://www.pv-tech.org/top-ten-pv-tech-stories-2026/",
+   "source": "PV Tech",
+   "date": "2026-12-24T11:35:00.000Z",
+   "topic": "safety",
+   "why": "Safety news about equipment like yours.",
+   "ph": false
+  },
+  {
+   "title": "Global energy storage cost reductions slow sharply in 2026 as lithium-ion prices rise: BNEF",
+   "url": "https://www.energy-storage.news/global-energy-storage-cost-reductions-slow-sharply-in-2026-as-lithium-ion-prices-rise-bnef/",
+   "source": "Energy-Storage.news",
+   "date": "2026-12-10T06:03:27.000Z",
+   "topic": "price",
+   "why": "May affect what you pay for an upgrade.",
+   "ph": false
+  },
+  {
+   "title": "The rise of sodium-ion for BESS applications: technology, market and bankability outlook",
+   "url": "https://www.energy-storage.news/the-rise-of-sodium-ion-for-bess-applications-technology-market-and-bankability-outlook/",
+   "source": "Energy-Storage.news",
+   "date": "2026-12-08T07:29:48.000Z",
+   "topic": "home",
+   "why": "About home solar and home batteries.",
+   "ph": false
+  },
+  {
+   "title": "Philippines regulator sets ‘comprehensive rules’ for energy storage as nation targets 65GWh of deployments by 2030",
+   "url": "https://www.energy-storage.news/philippines-regulator-sets-comprehensive-rules-for-energy-storage-as-nation-targets-65gwh-of-deployments-by-2030/",
+   "source": "Energy-Storage.news",
+   "date": "2026-12-04T03:44:13.000Z",
+   "topic": "rules",
+   "why": "Philippine rules or programs for solar homes.",
+   "ph": true
+  },
+  {
+   "title": "Solar module price hikes expected through 2029 – Intertek CEA",
+   "url": "https://www.pv-tech.org/solar-module-price-hikes-expected-through-2029-intertek-cea/",
+   "source": "PV Tech",
+   "date": "2026-12-01T14:47:32.000Z",
+   "topic": "price",
+   "why": "May affect what you pay for an upgrade.",
+   "ph": false
+  },
+  {
+   "title": "PV Tech Research: upstream sourcing at the root of inverter cybersecurity issue",
+   "url": "https://www.pv-tech.org/pv-tech-research-upstream-sourcing-inverter-cybersecurity/",
+   "source": "PV Tech",
+   "date": "2026-11-24T14:55:37.000Z",
+   "topic": "safety",
+   "why": "Safety news about equipment like yours.",
+   "ph": false
+  },
+  {
+   "title": "Cybersecurity in the PV inverter and PCS market: From compliance issue to structural risk",
+   "url": "https://www.pv-tech.org/pv-inverter-pcs-cybersecurity-structural-risk/",
+   "source": "PV Tech",
+   "date": "2026-11-24T11:19:55.000Z",
+   "topic": "safety",
+   "why": "Safety news about equipment like yours.",
+   "ph": false
+  },
+  {
+   "title": "Class A fire ratings leave differences in PV module performance unresolved",
+   "url": "https://www.pv-tech.org/class-a-fire-ratings-leave-differences-pv-module-performance-unresolved/",
+   "source": "PV Tech",
+   "date": "2026-11-12T12:32:52.000Z",
+   "topic": "safety",
+   "why": "Safety news about equipment like yours.",
+   "ph": false
+  },
+  {
+   "title": "‘It’s a no-brainer’: Alfen CEO on sodium-ion BESS plans with CATL",
+   "url": "https://www.energy-storage.news/alfen-ceo-sodium-ion-bess-plans-catl/",
+   "source": "Energy-Storage.news",
+   "date": "2026-11-05T14:42:06.000Z",
+   "topic": "home",
+   "why": "About home solar and home batteries.",
+   "ph": false
+  }
+ ]
+}
